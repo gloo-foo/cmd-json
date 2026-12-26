@@ -9,7 +9,6 @@ import (
 	gloo "github.com/gloo-foo/framework"
 	"github.com/gloo-foo/framework/patterns"
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	command "github.com/gloo-foo/cmd-json"
 )
@@ -35,7 +34,7 @@ func TestCommands(t *testing.T) {
 		cmd     gloo.Command[[]byte, []byte]
 		wantErr error
 		name    string
-		input   run.Input
+		input   testable.Input
 		want    string
 	}{
 		{name: "P1 one value on a line", cmd: command.JSON(), input: "{\"b\": 2, \"a\": [1, null]}\n\"x\"\ntrue\n", want: "{\"a\":[1,null],\"b\":2}\n\"x\"\ntrue\n"},
@@ -63,7 +62,10 @@ func TestCommands(t *testing.T) {
 		{name: "Q1 no input, an empty array", cmd: command.Query("reduce sum(.v)"), input: "[]\n", want: "null\n"},
 		{name: "Q1 no input", cmd: command.Query("reduce sum(.v)"), want: "null\n"},
 		{name: "Q2 the form of the output", cmd: command.Query("map { s: .s }"), input: "{\"s\":\"<\"}\n", want: "{\"s\":\"<\"}\n"},
-		{name: "Q3 float64", cmd: command.Query("filter .n > 0"), input: "{\"n\":9007199254740993}\n", want: "{\"n\":9007199254740992}\n"},
+		{name: "Q3 a number keeps its text", cmd: command.Query("filter .n > 0"), input: "{\"n\":18446744073709551615}\n{\"n\":1.10}\n", want: "{\"n\":18446744073709551615}\n{\"n\":1.10}\n"},
+		{name: "Q3 an exact calculation", cmd: command.Query("reduce sum(.n)"), input: "{\"n\":9007199254740993}\n{\"n\":1}\n", want: "9007199254740994\n"},
+		{name: "Q3 a calculation above int64", cmd: command.Query("reduce sum(.n)"), input: "{\"n\":9223372036854775807}\n{\"n\":1}\n", want: "9223372036854776000\n"},
+		{name: "Q3 a result out of range", cmd: command.Query("map { n: .n * 10 }"), input: "{\"n\":1e308}\n", wantErr: command.ErrQuery},
 		{name: "Q4 a wrong query", cmd: command.Query("map {"), input: "nope\n", wantErr: command.ErrQuery},
 		{name: "Q4 a query that fails", cmd: command.Query("sort .n"), input: "{\"n\":\"x\"}\n{\"n\":1}\n", wantErr: command.ErrQuery},
 		{name: "Q not JSON", cmd: command.Query("filter .a"), input: "nope\n", wantErr: command.ErrDecode},
@@ -106,11 +108,11 @@ func FuzzDecode(f *testing.F) {
 		f.Add(text)
 	}
 	f.Fuzz(func(t *testing.T, text string) {
-		once, err := testable.Test(command.JSON(), run.Input(text))
+		once, err := testable.Test(command.JSON(), testable.Input(text))
 		if err != nil {
 			return
 		}
-		twice, err := testable.Test(command.JSON(), run.Input(once))
+		twice, err := testable.Test(command.JSON(), testable.Input(once))
 		if err != nil || twice != once {
 			t.Fatalf("%q gives %q, and that gives %q, %v", text, once, twice, err)
 		}

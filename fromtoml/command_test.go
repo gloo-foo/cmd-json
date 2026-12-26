@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	"github.com/gloo-foo/cmd-json/fromtoml"
 )
@@ -14,7 +13,7 @@ func TestFromToml(t *testing.T) {
 	for _, tt := range []struct {
 		wantErr error
 		name    string
-		input   run.Input
+		input   testable.Input
 		want    string
 	}{
 		{name: "M1 a document", input: "a = 9007199254740993\nb = \"<x>\"\n[c]\nd = [1.5, true]\n", want: "{\"a\":9007199254740993,\"b\":\"<x>\",\"c\":{\"d\":[1.5,true]}}\n"},

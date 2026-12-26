@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	"github.com/gloo-foo/cmd-json/fromcsv"
 )
@@ -14,7 +13,7 @@ func TestFromCsv(t *testing.T) {
 	for _, tt := range []struct {
 		wantErr error
 		name    string
-		input   run.Input
+		input   testable.Input
 		want    string
 		options []fromcsv.Option
 	}{

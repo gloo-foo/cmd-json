@@ -16,15 +16,11 @@ type Value = any
 // Field is one key of a JSON object.
 type Field string
 
-// exact returns a decoder of text that keeps the text of each number.
-func exact(text []byte) *json.Decoder {
+// decode returns each value of text, and keeps the text of each number. Only white space
+// separates the values.
+func decode(text []byte) ([]Value, error) {
 	decoder := json.NewDecoder(bytes.NewReader(text))
 	decoder.UseNumber()
-	return decoder
-}
-
-// decode returns each value of the decoder's text. Only white space separates them.
-func decode(decoder *json.Decoder) ([]Value, error) {
 	var values []Value
 	for {
 		var value Value

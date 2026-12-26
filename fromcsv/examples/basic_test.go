@@ -4,14 +4,13 @@ import (
 	"fmt"
 
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	"github.com/gloo-foo/cmd-json/fromcsv"
 )
 
 func ExampleFromCsv() {
 	in := "name,age,city\nAlice,30,NYC\nBob,25,LA\nCharlie,35,London\n"
-	lines, _ := testable.TestLines(fromcsv.FromCsv(), run.Input(in))
+	lines, _ := testable.TestLines(fromcsv.FromCsv(), testable.Input(in))
 	for _, line := range lines {
 		fmt.Println(line)
 	}
@@ -23,7 +22,7 @@ func ExampleFromCsv() {
 
 func ExampleFromCsv_noHeader() {
 	in := "Alice,30,NYC\nBob,25,LA\n"
-	lines, _ := testable.TestLines(fromcsv.FromCsv(fromcsv.FromCSVWithoutHeader), run.Input(in))
+	lines, _ := testable.TestLines(fromcsv.FromCsv(fromcsv.FromCSVWithoutHeader), testable.Input(in))
 	for _, line := range lines {
 		fmt.Println(line)
 	}
@@ -34,7 +33,7 @@ func ExampleFromCsv_noHeader() {
 
 func ExampleFromCsv_customDelimiter() {
 	in := "name|age|city\nAlice|30|NYC\nBob|25|LA\n"
-	lines, _ := testable.TestLines(fromcsv.FromCsv(fromcsv.Delimiter('|')), run.Input(in))
+	lines, _ := testable.TestLines(fromcsv.FromCsv(fromcsv.Delimiter('|')), testable.Input(in))
 	for _, line := range lines {
 		fmt.Println(line)
 	}

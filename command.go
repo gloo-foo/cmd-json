@@ -27,7 +27,7 @@ type Processor func(value Value) (result Value, isKept bool, err error)
 //     fails with ErrEncode.
 func Process(processor Processor) gloo.Command[[]byte, []byte] {
 	return patterns.Expand(func(line []byte) ([][]byte, error) {
-		values, err := decode(exact(line))
+		values, err := decode(line)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +66,7 @@ func JSON() gloo.Command[[]byte, []byte] {
 //   - D2: A text that is not JSON fails with ErrDecode, and the run has no lines.
 func Decode() gloo.Command[[]byte, []byte] {
 	return patterns.Accumulate(func(lines [][]byte) ([][]byte, error) {
-		values, err := decode(exact(bytes.Join(lines, newline)))
+		values, err := decode(bytes.Join(lines, newline))
 		if err != nil {
 			return nil, err
 		}

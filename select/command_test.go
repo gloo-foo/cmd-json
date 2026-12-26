@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	jsoncmd "github.com/gloo-foo/cmd-json"
 	selectcmd "github.com/gloo-foo/cmd-json/select"
@@ -17,7 +16,7 @@ func TestSelect(t *testing.T) {
 	for _, tt := range []struct {
 		condition selectcmd.Condition
 		name      string
-		input     run.Input
+		input     testable.Input
 		want      string
 	}{
 		{name: "has a field", condition: s, input: objects, want: "{\"n\":2,\"s\":\"x\"}\n{\"s\":null}\n"},

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	"github.com/gloo-foo/cmd-json/fromyaml"
 )
@@ -14,7 +13,7 @@ func TestFromYaml(t *testing.T) {
 	for _, tt := range []struct {
 		wantErr error
 		name    string
-		input   run.Input
+		input   testable.Input
 		want    string
 	}{
 		{name: "Y1 one document", input: "b: [1, null, true, <x>]\na:\n  c: |\n    t\n", want: "{\"a\":{\"c\":\"t\\n\"},\"b\":[1,null,true,\"<x>\"]}\n"},

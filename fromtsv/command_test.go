@@ -8,7 +8,6 @@ import (
 	gloo "github.com/gloo-foo/framework"
 	"github.com/gloo-foo/framework/patterns"
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	"github.com/gloo-foo/cmd-json/fromtsv"
 )
@@ -17,7 +16,7 @@ func TestFromTsv(t *testing.T) {
 	for _, tt := range []struct {
 		wantErr error
 		name    string
-		input   run.Input
+		input   testable.Input
 		want    string
 		options []fromtsv.Option
 	}{

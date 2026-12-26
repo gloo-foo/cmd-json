@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
 	jsoncmd "github.com/gloo-foo/cmd-json"
 	"github.com/gloo-foo/cmd-json/pluck"
@@ -15,7 +14,7 @@ func TestPluck(t *testing.T) {
 	for _, tt := range []struct {
 		wantErr error
 		name    string
-		input   run.Input
+		input   testable.Input
 		want    string
 		fields  []jsoncmd.Field
 	}{
