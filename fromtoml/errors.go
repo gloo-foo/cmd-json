@@ -1,13 +1,14 @@
 package fromtoml
 
 import (
-	errs "github.com/gomatic/go-error"
+	gloo "github.com/gloo-foo/framework"
+
+	"github.com/gloo-foo/cmd-json/internal/jsontext"
 )
 
-// The package's error vocabulary: errs.Const sentinels matched with errors.Is.
 const (
-	// ErrTOML marks a TOML decode failure.
-	ErrTOML errs.Const = "toml"
-	// ErrJSON marks a JSON encoding failure.
-	ErrJSON errs.Const = "json"
+	// ErrTOML is the error of an input that is not TOML.
+	ErrTOML gloo.Error = "toml"
+	// ErrJSON is the error of a TOML value that JSON cannot represent.
+	ErrJSON = jsontext.ErrEncode
 )

@@ -1,14 +1,14 @@
 package fromyaml
 
 import (
-	errs "github.com/gomatic/go-error"
+	gloo "github.com/gloo-foo/framework"
+
+	"github.com/gloo-foo/cmd-json/internal/jsontext"
 )
 
-// The package's error vocabulary: errs.Const sentinels matched with errors.Is.
 const (
-	// ErrYAML marks a YAML decode failure.
-	ErrYAML errs.Const = "yaml"
-	// ErrJSON marks a JSON encoding failure (e.g. a YAML mapping with
-	// non-string keys, which JSON cannot represent).
-	ErrJSON errs.Const = "json"
+	// ErrYAML is the error of an input that is not YAML.
+	ErrYAML gloo.Error = "yaml"
+	// ErrJSON is the error of a YAML value that JSON cannot represent.
+	ErrJSON = jsontext.ErrEncode
 )

@@ -7,11 +7,17 @@ import (
 	command "github.com/gloo-foo/cmd-json"
 )
 
-// JSON re-exports the command.JSON constructor.
-func JSON(opts ...any) gloo.Command[[]byte, []byte] { return command.JSON(opts...) }
+// JSON writes each value on its own line, compact and with sorted keys.
+func JSON() gloo.Command[[]byte, []byte] { return command.JSON() }
 
-// Query re-exports the command.Query constructor — run a cirql pipeline query.
-func Query(q command.QueryScript) gloo.Command[[]byte, []byte] { return command.Query(q) }
+// Decode puts each value of a JSON text on its own line.
+func Decode() gloo.Command[[]byte, []byte] { return command.Decode() }
+
+// Process runs a function for each value.
+func Process(p command.Processor) gloo.Command[[]byte, []byte] { return command.Process(p) }
+
+// Query runs a cirql query.
+func Query(q QueryScript) gloo.Command[[]byte, []byte] { return command.Query(q) }
 
 // QueryScript is the source text of a cirql pipeline query.
 type QueryScript = command.QueryScript

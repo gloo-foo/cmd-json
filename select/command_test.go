@@ -3,7 +3,6 @@ package selectcmd_test
 import (
 	"testing"
 
-	gloo "github.com/gloo-foo/framework"
 	"github.com/gloo-foo/testable"
 	"github.com/gloo-foo/testable/run"
 
@@ -11,87 +10,34 @@ import (
 	selectcmd "github.com/gloo-foo/cmd-json/select"
 )
 
-func lines(t *testing.T, cmd gloo.Command[[]byte, []byte], in string) []string {
-	t.Helper()
-	got, err := testable.TestLines(cmd, run.Input(in))
-	if err != nil {
-		t.Fatal(err)
+func TestSelect(t *testing.T) {
+	const objects = "{\"n\":1}\n{\"n\":2,\"s\":\"x\"}\n{\"s\":null}\n[1]\n"
+	n, s := selectcmd.HasField("n"), selectcmd.HasField("s")
+	isNull := func(value jsoncmd.Value) bool { return value == nil }
+	for _, tt := range []struct {
+		condition selectcmd.Condition
+		name      string
+		input     run.Input
+		want      string
+	}{
+		{name: "has a field", condition: s, input: objects, want: "{\"n\":2,\"s\":\"x\"}\n{\"s\":null}\n"},
+		{name: "a condition for a field", condition: selectcmd.FieldMatches("s", isNull), input: objects, want: "{\"s\":null}\n"},
+		{name: "and", condition: selectcmd.And(n, s), input: objects, want: "{\"n\":2,\"s\":\"x\"}\n"},
+		{name: "and with no conditions", condition: selectcmd.And(), input: "1\n", want: "1\n"},
+		{name: "or", condition: selectcmd.Or(n, s), input: objects, want: "{\"n\":1}\n{\"n\":2,\"s\":\"x\"}\n{\"s\":null}\n"},
+		{name: "or with no conditions", condition: selectcmd.Or(), input: "1\n"},
+		{name: "not", condition: selectcmd.Not(n), input: objects, want: "{\"s\":null}\n[1]\n"},
+		{name: "E1 a string", condition: selectcmd.FieldEquals("n", "1"), input: "{\"n\":1}\n{\"n\":\"1\"}\n{\"n\":{}}\n{\"n\":[]}\n{\"n\":null}\n{}\n", want: "{\"n\":\"1\"}\n"},
+		{name: "E1 a bool", condition: selectcmd.FieldEquals("n", true), input: "{\"n\":true}\n{\"n\":false}\n{\"n\":1}\n{\"n\":\"true\"}\n", want: "{\"n\":true}\n"},
+		{name: "E2 an int", condition: selectcmd.FieldEquals("n", 30), input: "{\"n\":30}\n{\"n\":30.0}\n{\"n\":3e1}\n{\"n\":31}\n{\"n\":30.1}\n{\"n\":\"30\"}\n{\"n\":1e999999999999}\n", want: "{\"n\":30}\n{\"n\":30.0}\n{\"n\":3e1}\n"},
+		{name: "E2 a large int64", condition: selectcmd.FieldEquals("n", int64(9007199254740993)), input: "{\"n\":9007199254740992}\n{\"n\":9007199254740993}\n{\"n\":9007199254740993.0}\n", want: "{\"n\":9007199254740993}\n{\"n\":9007199254740993.0}\n"},
+		{name: "E3 a float64", condition: selectcmd.FieldEquals("n", 0.1), input: "{\"n\":0.1}\n{\"n\":0.10}\n{\"n\":1e-1}\n{\"n\":0.2}\n{\"n\":0.05}\n{\"n\":1e999}\n", want: "{\"n\":0.1}\n{\"n\":0.10}\n{\"n\":1e-1}\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := testable.Test(selectcmd.Select(tt.condition), tt.input)
+			if err != nil || got != tt.want {
+				t.Errorf("got %q, %v, want %q", got, err, tt.want)
+			}
+		})
 	}
-	return got
-}
-
-func eq(t *testing.T, got, want []string) {
-	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("got %d lines, want %d: %q", len(got), len(want), got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("line %d: got %q, want %q", i, got[i], want[i])
-		}
-	}
-}
-
-const sample = `{"name":"Alice","age":30,"status":"active"}` + "\n" +
-	`{"name":"Bob","age":25,"status":"inactive"}` + "\n" +
-	`{"name":"Charlie","status":"active"}` + "\n"
-
-func TestSelect_HasField(t *testing.T) {
-	got := lines(t, selectcmd.Select(selectcmd.HasField("age")), sample)
-	eq(t, got, []string{
-		`{"age":30,"name":"Alice","status":"active"}`,
-		`{"age":25,"name":"Bob","status":"inactive"}`,
-	})
-}
-
-func TestSelect_FieldEquals(t *testing.T) {
-	got := lines(t, selectcmd.Select(selectcmd.FieldEquals("status", "active")), sample)
-	eq(t, got, []string{
-		`{"age":30,"name":"Alice","status":"active"}`,
-		`{"name":"Charlie","status":"active"}`,
-	})
-}
-
-func TestSelect_And(t *testing.T) {
-	cond := selectcmd.And(selectcmd.HasField("age"), selectcmd.FieldEquals("status", "active"))
-	got := lines(t, selectcmd.Select(cond), sample)
-	eq(t, got, []string{`{"age":30,"name":"Alice","status":"active"}`})
-}
-
-func TestSelect_Or(t *testing.T) {
-	cond := selectcmd.Or(selectcmd.FieldEquals("name", "Bob"), selectcmd.FieldEquals("name", "Charlie"))
-	got := lines(t, selectcmd.Select(cond), sample)
-	eq(t, got, []string{
-		`{"age":25,"name":"Bob","status":"inactive"}`,
-		`{"name":"Charlie","status":"active"}`,
-	})
-}
-
-func TestSelect_Not(t *testing.T) {
-	got := lines(t, selectcmd.Select(selectcmd.Not(selectcmd.HasField("age"))), sample)
-	eq(t, got, []string{`{"name":"Charlie","status":"active"}`})
-}
-
-func TestSelect_FieldMatches(t *testing.T) {
-	cond := selectcmd.FieldMatches("age", func(v any) bool {
-		age, ok := v.(float64)
-		return ok && age > 28
-	})
-	got := lines(t, selectcmd.Select(cond), sample)
-	eq(t, got, []string{`{"age":30,"name":"Alice","status":"active"}`})
-}
-
-func TestSelect_EmptyInput(t *testing.T) {
-	got := lines(t, selectcmd.Select(selectcmd.HasField("age")), "")
-	if len(got) != 0 {
-		t.Fatalf("got %q, want empty", got)
-	}
-}
-
-// TestSelect_AfterDecode is an integration test composing Decode with Select.
-func TestSelect_AfterDecode(t *testing.T) {
-	pipe := gloo.Pipe(jsoncmd.Decode(), selectcmd.Select(selectcmd.HasField("age")))
-	in := "[\n  {\"name\":\"Alice\",\"age\":30},\n  {\"name\":\"Charlie\"}\n]\n"
-	got := lines(t, pipe, in)
-	eq(t, got, []string{`{"age":30,"name":"Alice"}`})
 }

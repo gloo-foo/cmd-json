@@ -3,42 +3,33 @@ package alias_test
 import (
 	"testing"
 
+	gloo "github.com/gloo-foo/framework"
 	"github.com/gloo-foo/testable"
-	"github.com/gloo-foo/testable/run"
 
+	command "github.com/gloo-foo/cmd-json"
 	"github.com/gloo-foo/cmd-json/alias"
 )
 
-// The alias package re-exports the JSON constructor under an unprefixed name. A
-// mis-wired re-export (JSON bound to the wrong function) compiles cleanly, so
-// only behavior can prove the wiring: the re-exported JSON must compact and
-// key-sort each input line exactly as command.JSON does.
-
-func TestAlias_JsonCompacts(t *testing.T) {
-	lines, err := testable.TestLines(alias.JSON(), `{ "b" : 2 , "a" : 1 }`+"\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(lines) != 1 || lines[0] != `{"a":1,"b":2}` {
-		t.Fatalf("got %q, want compact key-sorted object", lines)
-	}
-}
-
-func TestAlias_JsonInvalidErrors(t *testing.T) {
-	if _, err := testable.TestLines(alias.JSON(), "not json\n"); err == nil {
-		t.Fatal("expected error for invalid JSON")
-	}
-}
-
-// The re-exported Query must run a cirql pipeline exactly as command.Query
-// does: filtering by the .keep field proves the query is parsed and applied.
-func TestAlias_QueryRunsCirqlPipeline(t *testing.T) {
-	in := `{"keep":true,"n":1}` + "\n" + `{"keep":false,"n":2}` + "\n"
-	lines, err := testable.TestLines(alias.Query(`filter .keep`), run.Input(in))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(lines) != 1 || lines[0] != `{"keep":true,"n":1}` {
-		t.Fatalf("got %q, want the single kept object", lines)
+// A name that is bound to a wrong function compiles, so each case has an output that only
+// the right function gives.
+func TestAlias(t *testing.T) {
+	const query alias.QueryScript = "filter .n > 1"
+	null := func(command.Value) (command.Value, bool, error) { return nil, true, nil }
+	for _, tt := range []struct {
+		cmd  gloo.Command[[]byte, []byte]
+		name string
+		want string
+	}{
+		{name: "JSON", cmd: alias.JSON(), want: "[{\"n\":1},{\"n\":2}]\n"},
+		{name: "Decode", cmd: alias.Decode(), want: "{\"n\":1}\n{\"n\":2}\n"},
+		{name: "Process", cmd: alias.Process(null), want: "null\n"},
+		{name: "Query", cmd: alias.Query(query), want: "{\"n\":2}\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := testable.Test(tt.cmd, "[{\"n\": 1}, {\"n\": 2}]\n")
+			if err != nil || got != tt.want {
+				t.Errorf("got %q, %v, want %q", got, err, tt.want)
+			}
+		})
 	}
 }

@@ -1,13 +1,15 @@
 package fromcsv
 
 import (
-	errs "github.com/gomatic/go-error"
+	gloo "github.com/gloo-foo/framework"
+
+	"github.com/gloo-foo/cmd-json/internal/record"
 )
 
-// The package's error vocabulary: errs.Const sentinels matched with errors.Is.
 const (
-	// ErrCSV marks a CSV parse failure.
-	ErrCSV errs.Const = "csv"
-	// ErrJSON marks a JSON encoding failure.
-	ErrJSON errs.Const = "json"
+	// ErrCSV is the error of an input that is not CSV, or of a delimiter that CSV cannot
+	// have.
+	ErrCSV gloo.Error = "csv"
+	// ErrDuplicateName is the error of a row with two fields of the same name.
+	ErrDuplicateName = record.ErrDuplicateName
 )

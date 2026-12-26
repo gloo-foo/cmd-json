@@ -1,21 +1,16 @@
 package command
 
 import (
-	errs "github.com/gomatic/go-error"
+	gloo "github.com/gloo-foo/framework"
+
+	"github.com/gloo-foo/cmd-json/internal/jsontext"
 )
 
-// The package's error vocabulary. Every error the package emits is one of
-// these errs.Const sentinels (wrapped around its cause with Const.With), so
-// callers match failure classes with errors.Is rather than comparing strings.
 const (
-	// ErrInvalidJSON marks a parse failure on a single JSON input line.
-	ErrInvalidJSON errs.Const = "json: invalid JSON"
-	// ErrInvalidInput marks a decode failure on a single Process line.
-	ErrInvalidInput errs.Const = "json: invalid input"
-	// ErrDecode marks a streaming decode failure in Decode.
-	ErrDecode errs.Const = "json: decode"
-	// ErrMarshal marks a re-encoding failure.
-	ErrMarshal errs.Const = "json: marshal"
-	// ErrQuery marks a cirql query failure (parse or run).
-	ErrQuery errs.Const = "json: query"
+	// ErrDecode is the error of an input that is not JSON.
+	ErrDecode gloo.Error = "json: decode"
+	// ErrEncode is the error of a result that JSON cannot represent.
+	ErrEncode = jsontext.ErrEncode
+	// ErrQuery is the error of a query that does not parse or whose run fails.
+	ErrQuery gloo.Error = "json: query"
 )

@@ -2,59 +2,45 @@ package command
 
 import (
 	"bytes"
-	"context"
+	"encoding/json"
 
 	gloo "github.com/gloo-foo/framework"
 	"github.com/gloo-foo/framework/patterns"
 	"github.com/gomatic/cirql"
 )
 
-// QueryScript is the source text of a cirql pipeline query.
+// QueryScript is the source text of a cirql query: stages separated by "|".
 type QueryScript string
 
-// Query returns a command that runs a cirql pipeline query over the JSON input.
-// The full input is decoded into a result set (accepting JSON Lines, a stream of
-// values, or a single top-level array), run through the cirql pipeline, and each
-// result emitted as a compact JSON line. An invalid query fails the stream.
+// Query runs a cirql query over the values of a JSON text. See github.com/gomatic/cirql.
 //
-// cirql is the GraphQL-influenced JSON pipeline language (map/filter/reduce/
-// sort/flatMap/limit/uniq over .field expressions) — this is how cmd-json rivals
-// jq in pure Go. See github.com/gomatic/cirql.
+//			filter .stars > 1000 | map { name: .name } | sort .name | limit 10
 //
-//	cmd-json query 'filter .stars > 1000 | map { name: .name } | sort .name | limit 10'
-func Query(q QueryScript) gloo.Command[[]byte, []byte] {
-	pipeline, err := cirql.Parse(cirql.Query(q))
+//		  - Q1: The input is read as [Decode] reads it. The query gets all values as one list,
+//	    which is empty for an empty input.
+//		  - Q2: Each result is one line, in the form of [Process].
+//		  - Q3: cirql computes with float64, so an integer above 2^53 can change.
+//		  - Q4: A wrong query fails with ErrQuery, and the run reads no input. A query whose
+//		    run fails has the same error and no lines.
+func Query(script QueryScript) gloo.Command[[]byte, []byte] {
+	pipeline, err := cirql.Parse(cirql.Query(script))
 	if err != nil {
-		return errorCommand(ErrQuery.With(err))
+		return patterns.Fail[[]byte](ErrQuery.With(err))
 	}
 	return patterns.Accumulate(func(lines [][]byte) ([][]byte, error) {
-		return runQuery(pipeline, lines)
+		return query(pipeline, bytes.Join(lines, newline))
 	})
 }
 
-// runQuery decodes the accumulated input, runs the pipeline, and encodes each
-// result value as a compact-JSON line.
-func runQuery(pipeline cirql.Pipeline, lines [][]byte) ([][]byte, error) {
-	raw := bytes.TrimSpace(bytes.Join(lines, []byte{'\n'}))
-	if len(raw) == 0 {
-		return nil, nil
-	}
-	values, err := decodeValues(raw)
+// query runs the pipeline over the values of text.
+func query(pipeline cirql.Pipeline, text []byte) ([][]byte, error) {
+	values, err := decode(json.NewDecoder(bytes.NewReader(text)))
 	if err != nil {
 		return nil, err
 	}
-	out, err := pipeline.Run(flatten(values))
+	results, err := pipeline.Run(elements(values))
 	if err != nil {
 		return nil, ErrQuery.With(err)
 	}
-	return encodeValues(out)
-}
-
-// errorCommand returns a command that ignores its input and fails with err.
-func errorCommand(err error) gloo.Command[[]byte, []byte] {
-	return gloo.FuncCommand[[]byte, []byte](func(ctx context.Context, _ gloo.Stream[[]byte]) gloo.Stream[[]byte] {
-		return gloo.Generate(ctx, func(_ context.Context, _ func([]byte) bool, sendErr func(error)) {
-			sendErr(err)
-		})
-	})
+	return encode(results)
 }

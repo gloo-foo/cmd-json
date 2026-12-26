@@ -1,80 +1,85 @@
 package selectcmd
 
 import (
+	"encoding/json"
+	"math/big"
+	"slices"
+
 	jsoncmd "github.com/gloo-foo/cmd-json"
 )
 
-// Condition reports whether a decoded JSON value should be selected.
+// Condition is whether to select a value.
 type Condition func(value jsoncmd.Value) bool
 
-// Field names one key of a JSON object.
-type Field string
+// Scalar is a Go value that [FieldEquals] can compare with a JSON value.
+type Scalar interface {
+	string | bool | int | int64 | float64
+}
 
-// Common condition builders
+// HasField is true for an object that has the field.
+func HasField(field jsoncmd.Field) Condition {
+	return FieldMatches(field, func(jsoncmd.Value) bool { return true })
+}
 
-// HasField returns a condition that checks if an object has a specific field
-func HasField(field Field) Condition {
-	return func(value any) bool {
-		obj, ok := value.(map[string]any)
-		if !ok {
-			return false
+// FieldEquals is true for an object whose field has the expected value.
+//
+//   - E1: A string or a bool equals only a value of its own type.
+//   - E2: An integer equals each number of the same size: 30 equals 30, 30.0 and 3e1.
+//   - E3: A float64 equals each number whose nearest float64 it is.
+func FieldEquals[T Scalar](field jsoncmd.Field, expected T) Condition {
+	return FieldMatches(field, func(value jsoncmd.Value) bool {
+		number, isNumber := value.(json.Number)
+		if !isNumber {
+			return value == any(expected)
 		}
-		_, exists := obj[string(field)]
-		return exists
+		return equals(number, expected)
+	})
+}
+
+// equals compares a JSON number with a Go value.
+func equals(number json.Number, expected any) bool {
+	switch want := expected.(type) {
+	case int:
+		return equals(number, int64(want))
+	case int64:
+		size, _, err := big.ParseFloat(number.String(), 10, precision, big.ToNearestEven)
+		return err == nil && size.Cmp(new(big.Float).SetInt64(want)) == 0
+	case float64:
+		size, err := number.Float64()
+		return err == nil && size == want
+	}
+	return false
+}
+
+// precision is the number of bits that a JSON number has when it is compared with an
+// integer.
+const precision = 256
+
+// FieldMatches is true for an object that has the field, if condition is true for the
+// value of the field.
+func FieldMatches(field jsoncmd.Field, condition Condition) Condition {
+	return func(value jsoncmd.Value) bool {
+		object, _ := value.(map[string]any)
+		member, isPresent := object[string(field)]
+		return isPresent && condition(member)
 	}
 }
 
-// FieldEquals returns a condition that checks if a field equals a specific value
-func FieldEquals(field Field, expected any) Condition {
-	return func(value any) bool {
-		obj, ok := value.(map[string]any)
-		if !ok {
-			return false
-		}
-		actual, exists := obj[string(field)]
-		return exists && actual == expected
-	}
-}
-
-// FieldMatches returns a condition that checks if a field matches a predicate
-func FieldMatches(field Field, predicate func(any) bool) Condition {
-	return func(value any) bool {
-		obj, ok := value.(map[string]any)
-		if !ok {
-			return false
-		}
-		fieldValue, exists := obj[string(field)]
-		return exists && predicate(fieldValue)
-	}
-}
-
-// And combines multiple conditions with logical AND
+// And is true if each condition is true.
 func And(conditions ...Condition) Condition {
-	return func(value any) bool {
-		for _, cond := range conditions {
-			if !cond(value) {
-				return false
-			}
-		}
-		return true
+	return func(value jsoncmd.Value) bool {
+		return !slices.ContainsFunc(conditions, func(c Condition) bool { return !c(value) })
 	}
 }
 
-// Or combines multiple conditions with logical OR
+// Or is true if at least one condition is true.
 func Or(conditions ...Condition) Condition {
-	return func(value any) bool {
-		for _, cond := range conditions {
-			if cond(value) {
-				return true
-			}
-		}
-		return false
+	return func(value jsoncmd.Value) bool {
+		return slices.ContainsFunc(conditions, func(c Condition) bool { return c(value) })
 	}
 }
 
-// Not negates a condition
+// Not is true if condition is false.
 func Not(condition Condition) Condition {
-	return func(value any) bool {
-		return !condition(value)
-	}
+	return func(value jsoncmd.Value) bool { return !condition(value) }
 }
